@@ -10,7 +10,7 @@ class LaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pkg = intent.getStringExtra(EXTRA_PKG)
-        if (pkg.isNullOrEmpty() || !Engine.launch(pkg)) {
+        if (pkg.isNullOrEmpty() || !Engine.launch(pkg, intent.getIntExtra(EXTRA_USER, 0))) {
             Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_LONG).show()
         }
         finish()
@@ -18,5 +18,6 @@ class LaunchActivity : Activity() {
 
     companion object {
         const val EXTRA_PKG = "pkg"
+        const val EXTRA_USER = "user"
     }
 }

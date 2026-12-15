@@ -18,4 +18,10 @@
     <string name="clone_label">%1$s (Dual)</string>
     <string name="about">About</string>
     <string name="about_message">Version %1$s\nDeveloped by Muraly C B\n\nRuns a second copy of an installed app inside this app, with its own login and data.\n\nEngine: BlackBox (Apache-2.0)</string>
+    <string name="switch_space">Switch space</string>
+    <string name="new_space">+ New space</string>
+    <string name="install_apk">Install from APK file</string>
+    <string name="installing">Installing…</string>
+    <string name="apk_installed">APK installed in this space</string>
+    <string name="apk_failed">Could not install APK</string>
 </resources>

@@ -4,7 +4,7 @@ Android app that runs a second copy of apps already installed on the phone (What
 
 - Package: `com.muraly.dualspace`
 - UI: Kotlin + classic Views (Material 3). Add app, open, add-to-home-screen shortcut, remove clone.
-- One virtual space (user 0) for now.
+- Multiple spaces (virtual users), switchable from the menu; install any APK file straight into a space.
 
 ## How the build works
 

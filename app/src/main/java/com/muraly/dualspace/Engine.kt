@@ -5,7 +5,9 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import top.niunaijun.blackbox.BlackBoxCore
+import java.io.File
 
 data class AppRow(val pkg: String, val label: String, val icon: Drawable?)
 
@@ -16,13 +18,43 @@ data class AppRow(val pkg: String, val label: String, val icon: Drawable?)
  */
 object Engine {
 
-    /** Virtual user the clones live in. One space for now. */
-    const val USER_ID = 0
+    private const val PREFS = "spaces"
+    private const val KEY_COUNT = "count"
+    private const val KEY_CURRENT = "current"
 
-    fun clones(ctx: Context): List<AppRow> {
+    /** Spaces are virtual users 0..count-1. */
+    fun spaceCount(ctx: Context): Int =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_COUNT, 1).coerceAtLeast(1)
+
+    fun currentSpace(ctx: Context): Int {
+        val cur = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_CURRENT, 0)
+        return if (cur in 0 until spaceCount(ctx)) cur else 0
+    }
+
+    fun setCurrentSpace(ctx: Context, id: Int) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_CURRENT, id).apply()
+    }
+
+    fun spaceName(id: Int): String = "Space ${id + 1}"
+
+    /** Creates the next virtual user and returns its id. */
+    fun addSpace(ctx: Context): Int {
+        val id = spaceCount(ctx)
+        try {
+            val exists = BlackBoxCore.get().getUsers().any { it.id == id }
+            if (!exists) BlackBoxCore.get().createUser(id)
+        } catch (t: Throwable) {
+            t.printStackTrace()
+        }
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_COUNT, id + 1).putInt(KEY_CURRENT, id).apply()
+        return id
+    }
+
+    fun clones(ctx: Context, userId: Int): List<AppRow> {
         val pm = ctx.packageManager
         val infos: List<ApplicationInfo> = try {
-            BlackBoxCore.get().getInstalledApplications(0, USER_ID) ?: emptyList()
+            BlackBoxCore.get().getInstalledApplications(0, userId) ?: emptyList()
         } catch (t: Throwable) {
             emptyList()
         }
@@ -38,9 +70,9 @@ object Engine {
     }
 
     /** Launchable apps on the phone that are not cloned yet. */
-    fun deviceApps(ctx: Context): List<AppRow> {
+    fun deviceApps(ctx: Context, userId: Int): List<AppRow> {
         val pm = ctx.packageManager
-        val cloned = clones(ctx).map { it.pkg }.toSet()
+        val cloned = clones(ctx, userId).map { it.pkg }.toSet()
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return pm.queryIntentActivities(launcher, 0)
             .map { it.activityInfo.packageName }
@@ -57,21 +89,40 @@ object Engine {
             .sortedBy { it.label.lowercase() }
     }
 
-    fun isCloned(ctx: Context, pkg: String): Boolean = clones(ctx).any { it.pkg == pkg }
+    fun isCloned(ctx: Context, pkg: String, userId: Int): Boolean =
+        clones(ctx, userId).any { it.pkg == pkg }
 
-    fun install(ctx: Context, pkg: String): Boolean {
+    fun install(ctx: Context, pkg: String, userId: Int): Boolean {
         return try {
-            BlackBoxCore.get().installPackageAsUser(pkg, USER_ID)
-            isCloned(ctx, pkg)
+            BlackBoxCore.get().installPackageAsUser(pkg, userId)
+            isCloned(ctx, pkg, userId)
         } catch (t: Throwable) {
             t.printStackTrace()
             false
         }
     }
 
-    fun launch(pkg: String): Boolean {
+    /** Installs an APK picked from storage straight into the space. Returns an error message, or null on success. */
+    fun installApk(ctx: Context, uri: Uri, userId: Int): String? {
+        val tmp = File(ctx.cacheDir, "install_${System.currentTimeMillis()}.apk")
         return try {
-            val result: Any? = BlackBoxCore.get().launchApk(pkg, USER_ID)
+            val input = ctx.contentResolver.openInputStream(uri) ?: return "Cannot read the file"
+            input.use { src -> tmp.outputStream().use { dst -> src.copyTo(dst) } }
+            val info = ctx.packageManager.getPackageArchiveInfo(tmp.absolutePath, 0)
+                ?: return "This is not a valid APK (split bundles like .apkm/.xapk are not supported)"
+            val result = BlackBoxCore.get().installPackageAsUser(tmp, userId)
+            if (result.success) null else (result.msg ?: "Install failed")
+        } catch (t: Throwable) {
+            t.printStackTrace()
+            t.message ?: "Install failed"
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    fun launch(pkg: String, userId: Int): Boolean {
+        return try {
+            val result: Any? = BlackBoxCore.get().launchApk(pkg, userId)
             (result as? Boolean) ?: true
         } catch (t: Throwable) {
             t.printStackTrace()
@@ -79,22 +130,13 @@ object Engine {
         }
     }
 
-    /** Looks the method up by name because forks differ on whether it ends in "AsUser". */
-    fun remove(ctx: Context, pkg: String): Boolean {
-        val core = BlackBoxCore.get()
-        val intType = Int::class.javaPrimitiveType!!
-        for (name in arrayOf("uninstallPackageAsUser", "uninstallPackage")) {
-            try {
-                val method = core.javaClass.getMethod(name, String::class.java, intType)
-                method.invoke(core, pkg, USER_ID)
-                return !isCloned(ctx, pkg)
-            } catch (e: NoSuchMethodException) {
-                // try the next name
-            } catch (t: Throwable) {
-                t.printStackTrace()
-                return false
-            }
+    fun remove(ctx: Context, pkg: String, userId: Int): Boolean {
+        return try {
+            BlackBoxCore.get().uninstallPackageAsUser(pkg, userId)
+            !isCloned(ctx, pkg, userId)
+        } catch (t: Throwable) {
+            t.printStackTrace()
+            false
         }
-        return false
     }
 }

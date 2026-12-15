@@ -20,10 +20,12 @@ class PickerActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private var all: List<AppRow> = emptyList()
     private var busy = false
+    private var userId = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_picker)
+        userId = intent.getIntExtra(EXTRA_USER, 0)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationOnClickListener { finish() }
@@ -53,7 +55,7 @@ class PickerActivity : AppCompatActivity() {
     private fun load() {
         progress.visibility = View.VISIBLE
         worker.execute {
-            val rows = Engine.deviceApps(this)
+            val rows = Engine.deviceApps(this, userId)
             runOnUiThread {
                 all = rows
                 progress.visibility = View.GONE
@@ -75,7 +77,7 @@ class PickerActivity : AppCompatActivity() {
         busy = true
         progress.visibility = View.VISIBLE
         worker.execute {
-            val ok = Engine.install(this, row.pkg)
+            val ok = Engine.install(this, row.pkg, userId)
             runOnUiThread {
                 busy = false
                 progress.visibility = View.GONE
@@ -87,5 +89,9 @@ class PickerActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_USER = "user"
     }
 }

@@ -1,11 +1,13 @@
 package com.muraly.dualspace
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -23,21 +25,30 @@ class MainActivity : AppCompatActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var adapter: AppAdapter
     private lateinit var empty: TextView
+    private lateinit var toolbar: MaterialToolbar
+    private var userId = 0
+    private var busy = false
+
+    private val pickApk = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) installApk(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        toolbar = findViewById(R.id.toolbar)
         toolbar.inflateMenu(R.menu.main)
         toolbar.setOnMenuItemClickListener { item ->
-            if (item.itemId == R.id.action_about) {
-                showAbout()
-                true
-            } else {
-                false
+            when (item.itemId) {
+                R.id.action_about -> { showAbout(); true }
+                R.id.action_space -> { showSpaces(); true }
+                R.id.action_apk -> { pickApk.launch("application/vnd.android.package-archive"); true }
+                else -> false
             }
         }
+        userId = Engine.currentSpace(this)
+        updateTitle()
 
         empty = findViewById(R.id.empty)
         adapter = AppAdapter(
@@ -49,7 +60,7 @@ class MainActivity : AppCompatActivity() {
         list.adapter = adapter
 
         findViewById<ExtendedFloatingActionButton>(R.id.fab_add).setOnClickListener {
-            startActivity(Intent(this, PickerActivity::class.java))
+            startActivity(Intent(this, PickerActivity::class.java).putExtra(PickerActivity.EXTRA_USER, userId))
         }
     }
 
@@ -65,7 +76,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         worker.execute {
-            val rows = Engine.clones(this)
+            val rows = Engine.clones(this, userId)
             runOnUiThread {
                 adapter.submit(rows)
                 empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
@@ -74,7 +85,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launch(row: AppRow) {
-        if (!Engine.launch(row.pkg)) {
+        if (!Engine.launch(row.pkg, userId)) {
             Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_LONG).show()
         }
     }
@@ -103,7 +114,8 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(this, LaunchActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
             .putExtra(LaunchActivity.EXTRA_PKG, row.pkg)
-        val builder = ShortcutInfoCompat.Builder(this, "clone_" + row.pkg)
+            .putExtra(LaunchActivity.EXTRA_USER, userId)
+        val builder = ShortcutInfoCompat.Builder(this, "clone_${userId}_" + row.pkg)
             .setShortLabel(getString(R.string.clone_label, row.label))
             .setIntent(intent)
         val icon = row.icon
@@ -120,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.remove) { _, _ ->
                 worker.execute {
-                    val ok = Engine.remove(this, row.pkg)
+                    val ok = Engine.remove(this, row.pkg, userId)
                     runOnUiThread {
                         Toast.makeText(
                             this,
@@ -132,6 +144,58 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .show()
+    }
+
+    private fun updateTitle() {
+        toolbar.title = getString(R.string.app_name)
+        toolbar.subtitle = Engine.spaceName(userId)
+    }
+
+    private fun showSpaces() {
+        val n = Engine.spaceCount(this)
+        val names = Array(n + 1) { if (it < n) Engine.spaceName(it) else getString(R.string.new_space) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.switch_space)
+            .setSingleChoiceItems(names, userId) { dialog, which ->
+                dialog.dismiss()
+                worker.execute {
+                    val id = if (which < n) {
+                        Engine.setCurrentSpace(this, which)
+                        which
+                    } else {
+                        Engine.addSpace(this)
+                    }
+                    runOnUiThread {
+                        userId = id
+                        updateTitle()
+                        refresh()
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun installApk(uri: Uri) {
+        if (busy) return
+        busy = true
+        Toast.makeText(this, R.string.installing, Toast.LENGTH_SHORT).show()
+        worker.execute {
+            val err = Engine.installApk(this, uri, userId)
+            runOnUiThread {
+                busy = false
+                if (err == null) {
+                    Toast.makeText(this, R.string.apk_installed, Toast.LENGTH_SHORT).show()
+                    refresh()
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.apk_failed)
+                        .setMessage(err)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
     }
 
     private fun showAbout() {
