@@ -49,7 +49,8 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "ndk;29.0.13846066" "cmake;3.22.1" || true
 
-      - name: Build debug APK
+      # Signed with the committed debug.keystore, so every build has the same key.
+      - name: Build APK (fixed key)
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Collect APK

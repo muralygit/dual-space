@@ -8,7 +8,7 @@ Android app that runs a second copy of apps already installed on the phone (What
 
 ## How the build works
 
-`.github/workflows/android.yml` clones the engine into `engine/` on every run, reuses the engine's own Gradle wrapper, version catalog and `gradle.properties` (so Gradle/AGP/Kotlin versions match what the engine was written for), then builds `:app:assembleDebug` and publishes `DualSpace.apk` as a GitHub Release.
+`.github/workflows/android.yml` clones the engine into `engine/` on every run, reuses the engine's own Gradle wrapper, version catalog and `gradle.properties` (so Gradle/AGP/Kotlin versions match what the engine was written for), then builds `:app:assembleDebug`, signs it with the committed `debug.keystore` (same key every build, so updates install over the old version) and publishes `DualSpace.apk` as a GitHub Release.
 
 Push to the `master` branch (what `newrepo` creates) or run the workflow by hand.
 
