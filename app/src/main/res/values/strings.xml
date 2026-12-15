@@ -32,4 +32,7 @@
     <string name="space_deleted">This space was deleted</string>
     <string name="space_deleted_toast">Space deleted</string>
     <string name="save">Save</string>
+    <string name="install_google">Add Google services to this space</string>
+    <string name="google_done">Google services added. Close and reopen YouTube.</string>
+    <string name="google_failed">Could not add: %1$s</string>
 </resources>

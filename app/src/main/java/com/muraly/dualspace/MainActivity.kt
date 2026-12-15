@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.action_space -> { showSpaces(); true }
                 R.id.action_rename -> { showRename(); true }
                 R.id.action_delete -> { confirmDeleteSpace(); true }
+                R.id.action_gms -> { installGoogle(); true }
                 R.id.action_apk -> { pickApk.launch("application/vnd.android.package-archive"); true }
                 else -> false
             }
@@ -249,6 +250,25 @@ class MainActivity : AppCompatActivity() {
                         .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
+            }
+        }
+    }
+
+    private fun installGoogle() {
+        if (busy) return
+        busy = true
+        Toast.makeText(this, R.string.installing, Toast.LENGTH_SHORT).show()
+        worker.execute {
+            val failed = Engine.installGoogleServices(this, userId)
+            runOnUiThread {
+                busy = false
+                val msg = if (failed.isEmpty()) getString(R.string.google_done)
+                          else getString(R.string.google_failed, failed.joinToString(", "))
+                AlertDialog.Builder(this)
+                    .setMessage(msg)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                refresh()
             }
         }
     }

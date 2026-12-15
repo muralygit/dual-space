@@ -18,6 +18,10 @@
         android:title="@string/install_apk"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_gms"
+        android:title="@string/install_google"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_about"
         android:title="@string/about"
         app:showAsAction="never" />
