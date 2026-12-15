@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import androidx.core.content.pm.ShortcutManagerCompat
 import top.niunaijun.blackbox.BlackBoxCore
 import java.io.File
 
@@ -19,36 +20,103 @@ data class AppRow(val pkg: String, val label: String, val icon: Drawable?)
 object Engine {
 
     private const val PREFS = "spaces"
-    private const val KEY_COUNT = "count"
+    private const val KEY_COUNT = "count"      // v2/v3 format, only read once to migrate
+    private const val KEY_IDS = "ids"          // comma separated list of space ids
+    private const val KEY_NEXT = "next"        // next unused id (ids are never reused)
     private const val KEY_CURRENT = "current"
 
-    /** Spaces are virtual users 0..count-1. */
-    fun spaceCount(ctx: Context): Int =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_COUNT, 1).coerceAtLeast(1)
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Spaces are virtual users. Ids can have gaps once a space is deleted. */
+    fun spaceIds(ctx: Context): List<Int> {
+        val p = prefs(ctx)
+        val raw = p.getString(KEY_IDS, null)
+        if (raw != null) {
+            val ids = raw.split(",").mapNotNull { it.trim().toIntOrNull() }
+            if (ids.isNotEmpty()) return ids
+        }
+        return (0 until p.getInt(KEY_COUNT, 1).coerceAtLeast(1)).toList()
+    }
+
+    private fun saveIds(ctx: Context, ids: List<Int>) {
+        val p = prefs(ctx)
+        val next = maxOf(p.getInt(KEY_NEXT, 0), (ids.maxOrNull() ?: 0) + 1)
+        p.edit().putString(KEY_IDS, ids.joinToString(",")).putInt(KEY_NEXT, next).apply()
+    }
 
     fun currentSpace(ctx: Context): Int {
-        val cur = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_CURRENT, 0)
-        return if (cur in 0 until spaceCount(ctx)) cur else 0
+        val cur = prefs(ctx).getInt(KEY_CURRENT, 0)
+        val ids = spaceIds(ctx)
+        return if (cur in ids) cur else ids.first()
     }
 
     fun setCurrentSpace(ctx: Context, id: Int) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_CURRENT, id).apply()
+        prefs(ctx).edit().putInt(KEY_CURRENT, id).apply()
     }
 
-    fun spaceName(id: Int): String = "Space ${id + 1}"
+    fun spaceName(ctx: Context, id: Int): String =
+        prefs(ctx).getString("name_$id", null)?.takeIf { it.isNotBlank() } ?: "Space ${id + 1}"
 
-    /** Creates the next virtual user and returns its id. */
+    fun renameSpace(ctx: Context, id: Int, name: String) {
+        val clean = name.trim()
+        val e = prefs(ctx).edit()
+        if (clean.isEmpty()) e.remove("name_$id") else e.putString("name_$id", clean)
+        e.apply()
+    }
+
+    /** Creates a new virtual user and returns its id. */
     fun addSpace(ctx: Context): Int {
-        val id = spaceCount(ctx)
+        val ids = spaceIds(ctx)
+        val id = maxOf(prefs(ctx).getInt(KEY_NEXT, 0), (ids.maxOrNull() ?: 0) + 1)
         try {
             val exists = BlackBoxCore.get().getUsers().any { it.id == id }
             if (!exists) BlackBoxCore.get().createUser(id)
         } catch (t: Throwable) {
             t.printStackTrace()
         }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_COUNT, id + 1).putInt(KEY_CURRENT, id).apply()
+        saveIds(ctx, ids + id)
+        setCurrentSpace(ctx, id)
         return id
+    }
+
+    /**
+     * Deletes a space: removes every clone in it (and their data), then forgets the space.
+     * The last remaining space cannot be deleted.
+     */
+    fun deleteSpace(ctx: Context, id: Int) {
+        val ids = spaceIds(ctx)
+        if (ids.size <= 1 || id !in ids) return
+
+        val rows = clones(ctx, id)
+        for (row in rows) {
+            try {
+                BlackBoxCore.get().uninstallPackageAsUser(row.pkg, id)
+            } catch (t: Throwable) {
+                t.printStackTrace()
+            }
+        }
+        try {
+            ShortcutManagerCompat.disableShortcuts(
+                ctx,
+                rows.map { "clone_${id}_" + it.pkg },
+                ctx.getString(R.string.space_deleted)
+            )
+        } catch (t: Throwable) {
+            t.printStackTrace()
+        }
+        // Also drop the virtual user itself if this engine version has such a call.
+        try {
+            val core = BlackBoxCore.get()
+            core.javaClass.getMethod("deleteUser", Int::class.javaPrimitiveType).invoke(core, id)
+        } catch (t: Throwable) {
+            // not available: the space is simply empty and hidden
+        }
+
+        val remaining = ids - id
+        saveIds(ctx, remaining)
+        val e = prefs(ctx).edit().remove("name_$id")
+        if (prefs(ctx).getInt(KEY_CURRENT, 0) == id) e.putInt(KEY_CURRENT, remaining.first())
+        e.apply()
     }
 
     fun clones(ctx: Context, userId: Int): List<AppRow> {

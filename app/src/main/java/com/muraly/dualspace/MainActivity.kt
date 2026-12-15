@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
@@ -43,6 +45,8 @@ class MainActivity : AppCompatActivity() {
             when (item.itemId) {
                 R.id.action_about -> { showAbout(); true }
                 R.id.action_space -> { showSpaces(); true }
+                R.id.action_rename -> { showRename(); true }
+                R.id.action_delete -> { confirmDeleteSpace(); true }
                 R.id.action_apk -> { pickApk.launch("application/vnd.android.package-archive"); true }
                 else -> false
             }
@@ -148,20 +152,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateTitle() {
         toolbar.title = getString(R.string.app_name)
-        toolbar.subtitle = Engine.spaceName(userId)
+        toolbar.subtitle = Engine.spaceName(this, userId)
     }
 
     private fun showSpaces() {
-        val n = Engine.spaceCount(this)
-        val names = Array(n + 1) { if (it < n) Engine.spaceName(it) else getString(R.string.new_space) }
+        val ids = Engine.spaceIds(this)
+        val names = Array(ids.size + 1) {
+            if (it < ids.size) Engine.spaceName(this, ids[it]) else getString(R.string.new_space)
+        }
         AlertDialog.Builder(this)
             .setTitle(R.string.switch_space)
-            .setSingleChoiceItems(names, userId) { dialog, which ->
+            .setSingleChoiceItems(names, ids.indexOf(userId)) { dialog, which ->
                 dialog.dismiss()
                 worker.execute {
-                    val id = if (which < n) {
-                        Engine.setCurrentSpace(this, which)
-                        which
+                    val id = if (which < ids.size) {
+                        Engine.setCurrentSpace(this, ids[which])
+                        ids[which]
                     } else {
                         Engine.addSpace(this)
                     }
@@ -173,6 +179,55 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showRename() {
+        val input = EditText(this).apply {
+            setText(Engine.spaceName(this@MainActivity, userId))
+            setSelectAllOnFocus(true)
+            setSingleLine()
+            hint = getString(R.string.rename_hint)
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = FrameLayout(this).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.rename_space)
+            .setView(box)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                Engine.renameSpace(this, userId, input.text.toString())
+                updateTitle()
+            }
+            .show()
+    }
+
+    private fun confirmDeleteSpace() {
+        if (Engine.spaceIds(this).size <= 1) {
+            Toast.makeText(this, R.string.delete_last_space, Toast.LENGTH_LONG).show()
+            return
+        }
+        val name = Engine.spaceName(this, userId)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.delete_space)
+            .setMessage(getString(R.string.delete_space_message, name))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.delete_space) { _, _ ->
+                val doomed = userId
+                worker.execute {
+                    Engine.deleteSpace(this, doomed)
+                    val next = Engine.currentSpace(this)
+                    runOnUiThread {
+                        userId = next
+                        updateTitle()
+                        refresh()
+                        Toast.makeText(this, R.string.space_deleted_toast, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             .show()
     }
 

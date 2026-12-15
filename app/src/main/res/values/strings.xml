@@ -24,4 +24,12 @@
     <string name="installing">Installing…</string>
     <string name="apk_installed">APK installed in this space</string>
     <string name="apk_failed">Could not install APK</string>
+    <string name="rename_space">Rename space</string>
+    <string name="rename_hint">Space name</string>
+    <string name="delete_space">Delete space</string>
+    <string name="delete_space_message">Delete %1$s? Every app cloned in it and all their data will be erased. This cannot be undone.</string>
+    <string name="delete_last_space">You need at least one space, so this one cannot be deleted</string>
+    <string name="space_deleted">This space was deleted</string>
+    <string name="space_deleted_toast">Space deleted</string>
+    <string name="save">Save</string>
 </resources>

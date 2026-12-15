@@ -6,6 +6,14 @@
         android:title="@string/switch_space"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_rename"
+        android:title="@string/rename_space"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_delete"
+        android:title="@string/delete_space"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_apk"
         android:title="@string/install_apk"
         app:showAsAction="never" />
