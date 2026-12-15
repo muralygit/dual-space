@@ -1,0 +1,63 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      # The app uses the BlackBox virtual engine (Apache-2.0). It is fetched at
+      # build time so this repo stays small. Change ENGINE_REF to pin a commit.
+      - name: Fetch BlackBox engine
+        env:
+          ENGINE_REF: main
+        run: |
+          git clone --depth 1 --branch "$ENGINE_REF" https://github.com/ALEX5402/NewBlackbox.git engine
+          echo "Engine commit: $(git -C engine rev-parse --short HEAD)"
+          ls engine
+
+      # The engine's modules were written against its own Gradle/AGP/Kotlin
+      # versions, so reuse its wrapper, version catalog and gradle.properties.
+      - name: Use engine toolchain files
+        run: |
+          mkdir -p gradle/wrapper
+          cp engine/gradle/libs.versions.toml gradle/libs.versions.toml
+          cp engine/gradle.properties gradle.properties
+          echo "android.useAndroidX=true" >> gradle.properties
+          cp engine/gradlew engine/gradlew.bat .
+          cp engine/gradle/wrapper/* gradle/wrapper/
+          chmod +x gradlew
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then gradle wrapper; fi
+          cat gradle/wrapper/gradle-wrapper.properties
+
+      - name: Install NDK and CMake
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;29.0.13846066" "cmake;3.22.1" || true
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk DualSpace.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Dual Space build ${{ github.run_number }}
+          files: DualSpace.apk

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dual Space</string>
+    <string name="add_app">Add app</string>
+    <string name="picker_title">Choose an app to clone</string>
+    <string name="search_hint">Search apps</string>
+    <string name="empty_text">No cloned apps yet.\nTap “Add app” to run a second copy of an app you have installed.</string>
+    <string name="open">Open</string>
+    <string name="add_shortcut">Add to home screen</string>
+    <string name="remove">Remove clone</string>
+    <string name="remove_message">Remove the cloned %1$s and its data stored inside Dual Space? The original app is not affected.</string>
+    <string name="removed">Clone removed</string>
+    <string name="remove_failed">Could not remove the clone</string>
+    <string name="added">%1$s added</string>
+    <string name="add_failed">Could not clone this app. Some apps do not work in a virtual space.</string>
+    <string name="launch_failed">Could not open the cloned app</string>
+    <string name="shortcut_unsupported">Your launcher does not support pinned shortcuts</string>
+    <string name="clone_label">%1$s (Dual)</string>
+    <string name="about">About</string>
+    <string name="about_message">Version %1$s\nDeveloped by Muraly C B\n\nRuns a second copy of an installed app inside this app, with its own login and data.\n\nEngine: BlackBox (Apache-2.0)</string>
+</resources>

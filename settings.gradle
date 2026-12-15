@@ -1,0 +1,32 @@
+pluginManagement {
+    repositories {
+        maven { url "https://www.jitpack.io" }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        maven { url "https://www.jitpack.io" }
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "DualSpace"
+
+include ':app'
+
+// The BlackBox engine modules are cloned into ./engine by the CI workflow
+// (see .github/workflows/android.yml) before Gradle starts.
+include ':black-reflection'
+project(':black-reflection').projectDir = new File(settingsDir, 'engine/black-reflection')
+
+include ':compiler'
+project(':compiler').projectDir = new File(settingsDir, 'engine/compiler')
+
+include ':Bcore'
+project(':Bcore').projectDir = new File(settingsDir, 'engine/Bcore')

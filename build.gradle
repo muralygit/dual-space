@@ -1,0 +1,16 @@
+plugins {
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.jetbrains.kotlin.android) apply false
+    alias(libs.plugins.android.library) apply false
+}
+
+// Same values the BlackBox engine modules read from the root project.
+ext {
+    compileSdkVersion = 35
+    targetSdkVersion = 28
+    minSdk = 21
+    versionCode = 400
+    versionName = "4.0.0"
+    xVersion = '1.1.0'
+    hiddenApiBypass = '4.3'
+}
