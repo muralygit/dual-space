@@ -32,4 +32,10 @@
     <string name="space_deleted">This space was deleted</string>
     <string name="space_deleted_toast">Space deleted</string>
     <string name="save">Save</string>
+    <string name="force_stop">Force stop</string>
+    <string name="clear_data">Clear data</string>
+    <string name="clear_data_message">Erase all data of %1$s inside this space (login, settings, files)? The app stays installed. This cannot be undone.</string>
+    <string name="stopped">App stopped</string>
+    <string name="data_cleared">Data cleared</string>
+    <string name="action_unsupported">This engine version cannot do that</string>
 </resources>

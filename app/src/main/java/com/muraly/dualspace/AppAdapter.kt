@@ -22,6 +22,7 @@ class AppAdapter(
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val icon: ImageView = view.findViewById(R.id.icon)
         val label: TextView = view.findViewById(R.id.label)
+        val version: TextView = view.findViewById(R.id.version)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -32,6 +33,12 @@ class AppAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val row = rows[position]
         holder.label.text = row.label
+        if (row.version.isNotEmpty()) {
+            holder.version.text = "v" + row.version
+            holder.version.visibility = View.VISIBLE
+        } else {
+            holder.version.visibility = View.GONE
+        }
         if (row.icon != null) {
             holder.icon.setImageDrawable(row.icon)
         } else {

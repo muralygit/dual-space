@@ -98,12 +98,16 @@ class MainActivity : AppCompatActivity() {
         val popup = PopupMenu(this, anchor)
         popup.menu.add(0, 1, 0, R.string.open)
         popup.menu.add(0, 2, 1, R.string.add_shortcut)
-        popup.menu.add(0, 3, 2, R.string.remove)
+        popup.menu.add(0, 4, 2, R.string.force_stop)
+        popup.menu.add(0, 5, 3, R.string.clear_data)
+        popup.menu.add(0, 3, 4, R.string.remove)
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> launch(row)
                 2 -> pinShortcut(row)
                 3 -> confirmRemove(row)
+                4 -> forceStop(row)
+                5 -> confirmClearData(row)
             }
             true
         }
@@ -127,6 +131,39 @@ class MainActivity : AppCompatActivity() {
             builder.setIcon(IconCompat.createWithBitmap(icon.toBitmap(128, 128)))
         }
         ShortcutManagerCompat.requestPinShortcut(this, builder.build(), null)
+    }
+
+    private fun forceStop(row: AppRow) {
+        worker.execute {
+            val ok = Engine.forceStop(row.pkg, userId)
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    if (ok) R.string.stopped else R.string.action_unsupported,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun confirmClearData(row: AppRow) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.clear_data)
+            .setMessage(getString(R.string.clear_data_message, row.label))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.clear_data) { _, _ ->
+                worker.execute {
+                    val ok = Engine.clearData(row.pkg, userId)
+                    runOnUiThread {
+                        Toast.makeText(
+                            this,
+                            if (ok) R.string.data_cleared else R.string.action_unsupported,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+            .show()
     }
 
     private fun confirmRemove(row: AppRow) {

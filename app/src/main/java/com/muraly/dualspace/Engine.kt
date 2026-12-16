@@ -10,7 +10,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import top.niunaijun.blackbox.BlackBoxCore
 import java.io.File
 
-data class AppRow(val pkg: String, val label: String, val icon: Drawable?)
+data class AppRow(val pkg: String, val label: String, val icon: Drawable?, val version: String = "")
 
 /**
  * Every call into the BlackBox engine lives in this file (plus DualApp.kt),
@@ -126,15 +126,63 @@ object Engine {
         } catch (t: Throwable) {
             emptyList()
         }
+        val versions = cloneVersions(userId)
         return infos.map { ai ->
             val pkg = ai.packageName
+            // Prefer the version installed inside the space; fall back to the phone's copy.
+            val ver = versions[pkg] ?: try {
+                pm.getPackageInfo(pkg, 0).versionName ?: ""
+            } catch (e: Exception) {
+                ""
+            }
             try {
                 val real = pm.getApplicationInfo(pkg, 0)
-                AppRow(pkg, pm.getApplicationLabel(real).toString(), pm.getApplicationIcon(real))
+                AppRow(pkg, pm.getApplicationLabel(real).toString(), pm.getApplicationIcon(real), ver)
             } catch (e: PackageManager.NameNotFoundException) {
-                AppRow(pkg, pkg, null)
+                AppRow(pkg, pkg, null, ver)
             }
         }.sortedBy { it.label.lowercase() }
+    }
+
+    /** Version names of the apps as installed inside the space (empty map if the engine has no such call). */
+    private fun cloneVersions(userId: Int): Map<String, String> {
+        return try {
+            val core = BlackBoxCore.get()
+            val m = core.javaClass.getMethod(
+                "getInstalledPackages", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
+            )
+            @Suppress("UNCHECKED_CAST")
+            val list = m.invoke(core, 0, userId) as? List<android.content.pm.PackageInfo> ?: emptyList()
+            list.mapNotNull { pi -> pi.versionName?.let { pi.packageName to it } }.toMap()
+        } catch (t: Throwable) {
+            emptyMap()
+        }
+    }
+
+    /** Calls the first engine method that exists from [names], with (packageName, userId). */
+    private fun callEngine(names: List<String>, pkg: String, userId: Int): Boolean {
+        val core = BlackBoxCore.get()
+        for (n in names) {
+            try {
+                val m = core.javaClass.getMethod(n, String::class.java, Int::class.javaPrimitiveType)
+                m.invoke(core, pkg, userId)
+                return true
+            } catch (e: NoSuchMethodException) {
+                // try the next name
+            } catch (t: Throwable) {
+                t.printStackTrace()
+                return false
+            }
+        }
+        return false
+    }
+
+    fun forceStop(pkg: String, userId: Int): Boolean =
+        callEngine(listOf("stopPackage", "forceStopPackage", "killPackage"), pkg, userId)
+
+    fun clearData(pkg: String, userId: Int): Boolean {
+        forceStop(pkg, userId)
+        return callEngine(listOf("clearPackage", "clearPackageData", "clearAppData"), pkg, userId)
     }
 
     /** Launchable apps on the phone that are not cloned yet. */
