@@ -188,29 +188,6 @@ object Engine {
         }
     }
 
-    /** Google services the phone already has. Copying them into the space lets Google apps (YouTube etc.) find them. */
-    private val GOOGLE_PKGS = listOf(
-        "com.google.android.gms",
-        "com.google.android.gsf",
-        "com.android.vending"
-    )
-
-    /** Returns the list of Google packages that could NOT be added (empty = all good). */
-    fun installGoogleServices(ctx: Context, userId: Int): List<String> {
-        val failed = mutableListOf<String>()
-        for (pkg in GOOGLE_PKGS) {
-            if (isCloned(ctx, pkg, userId)) continue
-            val ok = try {
-                ctx.packageManager.getPackageInfo(pkg, 0)
-                install(ctx, pkg, userId)
-            } catch (t: Throwable) {
-                false
-            }
-            if (!ok) failed.add(pkg)
-        }
-        return failed
-    }
-
     fun launch(pkg: String, userId: Int): Boolean {
         return try {
             val result: Any? = BlackBoxCore.get().launchApk(pkg, userId)
